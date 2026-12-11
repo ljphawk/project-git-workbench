@@ -2,7 +2,7 @@
   "name": "project-git-workbench",
   "displayName": "Project Git",
   "description": "A repository-focused Git workbench for folders containing many independent projects.",
-  "version": "0.4.15",
+  "version": "0.4.16",
   "publisher": "local-dev",
   "license": "MIT",
   "engines": {
@@ -105,6 +105,12 @@
         "command": "projectGit.refreshLocalChanges",
         "title": "Project Git: 刷新 Local Changes",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "projectGit.toggleDiffBlame",
+        "title": "Project Git: 显示/隐藏逐行作者和日期",
+        "icon": "$(git-commit)",
+        "enablement": "projectGit.diffActive"
       }
     ],
     "viewsContainers": {
@@ -145,6 +151,11 @@
           "command": "projectGit.openResource",
           "when": "resourceScheme == file",
           "group": "navigation@20"
+        },
+        {
+          "command": "projectGit.toggleDiffBlame",
+          "when": "projectGit.diffActive",
+          "group": "projectGit@10"
         }
       ],
       "view/title": [
@@ -167,6 +178,13 @@
           "command": "projectGit.refreshLocalChanges",
           "when": "view == projectGit.localChanges",
           "group": "navigation@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "projectGit.toggleDiffBlame",
+          "when": "projectGit.diffActive",
+          "group": "projectGit@10"
         }
       ]
     },

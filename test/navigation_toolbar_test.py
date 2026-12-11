@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix='pg-toolbar-', dir='/tmp') as temp, sync
         package['contributes']['menus'].setdefault('editor/title', []).append({'command':name,'when':'projectGit.diffNavigation' if n == 0 else 'projectGit.toolbarTestExtra','group':group})
     (extension/'package.json').write_text(json.dumps(package))
     settings = base/'user-data/User'; settings.mkdir(parents=True)
-    (settings/'settings.json').write_text(json.dumps({'chat.disableAIFeatures':True,'telemetry.telemetryLevel':'off','extensions.autoUpdate':False,'workbench.startupEditor':'none'}))
+    (settings/'settings.json').write_text(json.dumps({'diffEditor.useInlineViewWhenSpaceIsLimited':False,'diffEditor.renderSideBySide':True,'chat.disableAIFeatures':True,'telemetry.telemetryLevel':'off','extensions.autoUpdate':False,'workbench.startupEditor':'none'}))
     vim = os.environ.get('PROJECT_GIT_TEST_VIM')
     if vim:
         extension_path = Path(vim)
@@ -49,6 +49,7 @@ with tempfile.TemporaryDirectory(prefix='pg-toolbar-', dir='/tmp') as temp, sync
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0)); port = sock.getsockname()[1]
     env = {k:v for k,v in os.environ.items() if k != 'ELECTRON_RUN_AS_NODE'}
+    env = {k:v for k,v in env.items() if not k.startswith('GIT_CONFIG_')}
     env['PROJECT_GIT_TOOLBAR_TEST'] = '1'
     with (ART/'toolbar-host.log').open('w') as log:
         proc = subprocess.Popen([CODE,str(workspace),f'--extensionDevelopmentPath={extension}',f'--extensionTestsPath={ROOT / "dist/test/extension-host"}',f'--user-data-dir={base / "user-data"}',f'--extensions-dir={base / "extensions"}',f'--remote-debugging-port={port}','--remote-debugging-address=127.0.0.1','--disable-workspace-trust','--skip-welcome','--skip-release-notes','--disable-updates','--disable-telemetry','--disable-gpu','--new-window'],env=env,stdout=log,stderr=subprocess.STDOUT)
@@ -65,6 +66,23 @@ with tempfile.TemporaryDirectory(prefix='pg-toolbar-', dir='/tmp') as temp, sync
             page = next(page for context in browser.contexts for page in context.pages if 'workbench' in page.url)
             page.on('console', lambda msg: print(msg.text, flush=True) if msg.type == 'error' else None)
             poll_state(workspace,'a-nav.txt',30)
+            (workspace/'toolbar-signal').write_text('blameOn')
+            def blame_labels():
+                return page.locator('.monaco-diff-editor .view-line span').evaluate_all('(nodes)=>nodes.map(n=>getComputedStyle(n,"::before").content).filter(s=>s.includes("Smoke Test")||s.includes("未提交"))')
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                labels = blame_labels()
+                if any('Smoke Test' in x for x in labels) and any('未提交' in x for x in labels): break
+                time.sleep(.1)
+            else: raise AssertionError('Blame must render both committed authors and uncommitted rows')
+            for side in ['original', 'modified']:
+                labels = page.locator(f'.monaco-diff-editor .{side} .view-line span').evaluate_all('(nodes)=>nodes.map(n=>getComputedStyle(n,"::before").content)')
+                assert any('Smoke Test' in x for x in labels), f'Missing blame on {side}'
+            page.screenshot(path=str(ART/'diff-blame-enabled.png'))
+            (workspace/'toolbar-signal').write_text('blameOff')
+            deadline = time.monotonic() + 5
+            while blame_labels() and time.monotonic() < deadline: time.sleep(.1)
+            assert not blame_labels(), 'Blame toggle must clear annotations'
             # Read rendered labels before choosing the controls.
             labels = page.locator('.editor-actions [aria-label]').evaluate_all('(nodes)=>nodes.map(n=>n.getAttribute("aria-label"))')
             (ART/'toolbar-labels.json').write_text(json.dumps(labels,ensure_ascii=False,indent=2))

@@ -13,6 +13,7 @@ import { diffFiles } from './diff-list';
 import { DiffNavigation } from './diff-navigation';
 import { LocalChanges } from './local-changes';
 import { imageData, imageDiffHtml, isImage } from './image-diff';
+import { DiffBlame } from './diff-blame';
 
 type Message = { type: string; root?: string; paths?: string[]; files?: string[]; path?: string; hash?: string; name?: string; message?: string; amend?: boolean; expectedHead?: string; id?: string; requestId?: number; query?: HistoryQuery; ref?: GitRef; from?: string; to?: string; operation?: GitOperation['type'] };
 
@@ -31,6 +32,7 @@ class Workbench implements vscode.WebviewViewProvider, vscode.Disposable {
   private repository?: Repository;
   private snapshot?: Snapshot;
   private roots = new Set<string>();
+  private blame = new DiffBlame(vscode, root => this.roots.has(root));
   private generation = 0;
   private selection = 0;
   private busy = false;
@@ -88,6 +90,8 @@ class Workbench implements vscode.WebviewViewProvider, vscode.Disposable {
     const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
     return tab?.input instanceof vscode.TabInputTextDiff && tab.input.original.scheme === 'project-git-content' ? tab : undefined;
   }
+
+  toggleDiffBlame(): void { this.blame.toggle(); }
 
   private updateDiffContext(): void {
     this.navigation.update();
@@ -822,6 +826,7 @@ class Workbench implements vscode.WebviewViewProvider, vscode.Disposable {
     if (this.disposed) return;
     this.disposed = true;
     this.navigation.dispose();
+    this.blame.dispose();
     this.updateDiffContext();
     ++this.generation; ++this.selection;
     clearInterval(this.timer);
@@ -843,6 +848,7 @@ export function activate(context: vscode.ExtensionContext): { readonly selectedR
     vscode.commands.registerCommand('projectGit.pickRepository', () => workbench.pick()),
     vscode.commands.registerCommand('projectGit.refresh', () => workbench.refresh()),
     vscode.commands.registerCommand('projectGit.closeDiff', () => workbench.closeDiff()),
+    vscode.commands.registerCommand('projectGit.toggleDiffBlame', () => workbench.toggleDiffBlame()),
     vscode.commands.registerCommand('projectGit.refreshLocalChanges', () => workbench.refreshLocalChanges().catch(error => vscode.window.showErrorMessage(`Project Git: ${error instanceof Error ? error.message : String(error)}`))),
     vscode.commands.registerCommand('projectGit.openLocalChange', (root: string, file: string) => workbench.openLocalChange(root, file).catch(error => vscode.window.showErrorMessage(`Project Git: ${error instanceof Error ? error.message : String(error)}`))),
     vscode.commands.registerCommand('projectGit.previousDiffChange', () => workbench.navigateDiff('previous')),

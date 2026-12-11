@@ -93,6 +93,7 @@ export async function run(): Promise<void> {
       if (value === 'done') break;
       if (value !== lastSignal) {
         lastSignal = value;
+        if (value === 'blameOn' || value === 'blameOff') await vscode.commands.executeCommand('projectGit.toggleDiffBlame');
         if (value === 'imageNavigation') {
           const image = path.join(android, 'z-nav.png');
           await fs.writeFile(image, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jF9sAAAAASUVORK5CYII=', 'base64'));

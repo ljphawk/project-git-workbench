@@ -52,11 +52,14 @@ function fixture() {
   const vscode = {
     EventEmitter: class { event = () => disposable(); fire() {} dispose() {} },
     ThemeIcon: class { constructor(public id: string) {} },
+    ThemeColor: class { constructor(public id: string) {} },
     env: { clipboard: { async writeText(value: string) { copied.push(value); } } },
     TabInputTextDiff: class { constructor(public original: { scheme: string }, public modified: { scheme: string }) {} },
     StatusBarAlignment: { Left: 1, Right: 2 }, ViewColumn: { Active: -1 }, ProgressLocation: { Notification: 15 },
     Uri: { joinPath: (...parts: string[]) => parts.join('/'), file: (fsPath: string) => ({ scheme: 'file', fsPath, path: fsPath }), from: (value: any) => ({ ...value, fsPath: value.path }) },
     window: {
+      visibleTextEditors: [], createTextEditorDecorationType: disposable,
+      onDidChangeVisibleTextEditors: disposable,
       tabGroups: { activeTabGroup: { activeTab: undefined as any }, onDidChangeTabs: disposable, onDidChangeTabGroups: disposable, async close(_tab: any) { return true; } },
       createTreeView: () => ({ ...disposable(), visible: true, async reveal() {} }),
       createStatusBarItem: () => ({ ...disposable(), hide() {}, show() {} }),
@@ -76,6 +79,7 @@ function fixture() {
       textDocuments: [] as any[],
       openTextDocument: async (options: any) => ({ getText: () => options.content }),
       onDidSaveTextDocument: disposable, registerTextDocumentContentProvider: disposable,
+      onDidChangeTextDocument: disposable,
     },
     commands: { registerCommand: (name: string, fn: (...args: any[]) => any) => { commands.set(name, fn); return disposable(); }, async executeCommand(name: string, ...args: any[]) { executed.push({ name, args }); } },
   };
